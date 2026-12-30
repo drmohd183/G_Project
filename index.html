@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تقييم مشاريع التخرج</title>
+<style>
+:root{--ink:#1c2b2a;--mut:#5c6b69;--line:#d5dedc;--bg:#f3f6f5;--card:#fff;--pri:#0f5f57;--soft:#e2efec;--warn:#8a4b08;--warnbg:#fdf0dc;--err:#a3231c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI",Tahoma,"Noto Naskh Arabic","Geeza Pro",Arial,sans-serif}
+header{background:var(--pri);color:#fff;padding:12px 16px}
+header div{max-width:860px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:18px}header button{background:none;border:1px solid #ffffff80;color:#fff}
+main{max-width:860px;margin:auto;padding:16px}
+h1{font-size:24px;line-height:1.35;margin:8px 0}h2{font-size:18px;margin:24px 0 8px}
+p{margin:6px 0}.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
+button{font:inherit;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid var(--pri);background:#fff;color:var(--pri);cursor:pointer}
+button.p{background:var(--pri);color:#fff}button:disabled{opacity:.55;cursor:wait}button.link{border:0;background:none;padding:8px 0}
+button.item{display:block;width:100%;text-align:start;border-color:var(--line);color:var(--ink);background:var(--card);padding:14px;margin:10px 0;border-radius:10px}
+:focus-visible{outline:3px solid #e0a63a;outline-offset:2px}
+label{display:block;font-size:14px;margin:8px 0 2px}
+input,select,textarea{font:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid #9fb0ad;border-radius:8px;background:#fff;color:inherit}
+input[type=email],.num{direction:ltr;text-align:right}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}
+.marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}
+.marks label{margin:0;overflow-wrap:anywhere}
+.top{display:flex;justify-content:space-between;gap:12px}.max{white-space:nowrap;color:var(--pri);font-weight:600}
+.tag{display:inline-block;font-size:13px;padding:1px 10px;border-radius:99px;background:var(--soft);color:var(--pri)}.tag.w{background:var(--warnbg);color:var(--warn)}
+.act{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+#msg{position:sticky;top:0;z-index:2;max-width:860px;margin:auto}#msg p{margin:0;padding:10px 16px;background:var(--soft)}#msg p.e{background:#fbe6e4;color:var(--err)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid var(--line);padding:8px;text-align:start}th{background:var(--soft);font-size:14px}td.n{font-variant-numeric:tabular-nums}
+@media print{header,.act,.noprint,#msg{display:none!important}body{background:#fff;font-size:12pt}main{max-width:none;padding:0}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div><b>تقييم مشاريع التخرج</b><button id="out" hidden>خروج</button></div></header>
+<div id="msg" role="status" aria-live="polite"></div>
+<main id="app"></main>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],app=$('#app');
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(){try{return sessionStorage.getItem('gp')||''}catch{return mem}},set(v){mem=v;try{v?sessionStorage.setItem('gp',v):sessionStorage.removeItem('gp')}catch{}}};
+let mem='',dirty=false;
+const STAGE={1:'مشروع التخرج (1) – قبل التنفيذ',2:'مشروع التخرج (2) – بعد التنفيذ'};
+function say(t,err){$('#msg').innerHTML=t?`<p class="${err?'e':''}">${E(t)}</p>`:''}
+async function api(action,data={}){
+  let r;
+  try{r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify({action,token:store.get(),...data})})).json()}
+  catch{throw Error('تعذر الاتصال بالخادم. تحقق من الإنترنت ومن الرابط في config.js.')}
+  if(r.auth){store.set('');dirty=false;login()}
+  if(r.error)throw Error(r.error);
+  return r;
+}
+async function run(btn,fn){if(btn)btn.disabled=true;say('');try{await fn()}catch(e){say(e.message,1)}finally{if(btn)btn.disabled=false}}
+const leave=()=>!dirty||confirm('لديك علامات غير محفوظة. هل تريد المغادرة؟');
+addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
+const tag=s=>s==='نهائي'?'<span class="tag">معتمد نهائيًا</span>':s?'<span class="tag w">مسودة</span>':'<span class="tag w">لم يبدأ</span>';
+
+function login(email){
+  $('#out').hidden=true;
+  app.innerHTML=email?`<h1>أدخل الرمز</h1><form class="card"><p>إذا كان <bdi>${E(email)}</bdi> مسجلًا، فستصلك رسالة فيها رمز من 6 أرقام. افحص البريد غير المرغوب أيضًا.</p>
+    <label for="c">رمز الدخول</label><input id="c" class="num" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+    <div class="act"><button class="p">دخول</button><button type="button" id="back">تغيير البريد أو طلب رمز جديد</button></div></form>`
+  :`<h1>تسجيل الدخول</h1><form class="card"><p>اكتب بريدك المسجل كمشرف أو عضو لجنة، وسنرسل إليك رمزًا.</p>
+    <label for="m">البريد الإلكتروني</label><input id="m" type="email" autocomplete="email" required>
+    <div class="act"><button class="p">أرسل الرمز</button></div></form>`;
+  if(email)$('#back').onclick=()=>{say('');login()};
+  $('form').onsubmit=e=>{e.preventDefault();run($('form .p'),async()=>{
+    if(!email){const m=$('#m').value.trim();await api('requestCode',{email:m});login(m);$('#c').focus()}
+    else{store.set((await api('login',{email,code:$('#c').value})).token);await home()}})};
+}
+$('#out').onclick=()=>{if(leave()){dirty=false;api('logout').catch(()=>{});store.set('');say('');login()}};
+
+async function home(){
+  const d=await api('list');$('#out').hidden=false;dirty=false;
+  app.innerHTML=`<p class="mut"><bdi>${E(d.email)}</bdi></p><h1>المشاريع</h1>${d.canCreate?'<div class="act"><button class="p" id="new">إضافة مشروع</button></div>':''}`+
+   (d.projects.map(p=>`<button class="item" data-id="${E(p.id)}"><b>${E(p.title)}</b><br><span class="mut">${STAGE[p.stage]} · ${E(p.term)} · ${p.role==='sup'?'أنت المشرف':'أنت عضو لجنة'}</span><br>تقييمك: ${tag(p.status)}${p.role==='sup'?` <span class="mut">اللجنة: اعتمد ${p.done} من ${p.members}</span>`:''}</button>`).join('')||'<p class="card">لا توجد مشاريع بعد.</p>');
+  if(d.canCreate)$('#new').onclick=()=>form();
+  $$('.item').forEach(b=>b.onclick=()=>run(b,()=>open(b.dataset.id)));
+}
+const backBtn='<button class="link noprint" id="home">→ كل المشاريع</button>';
+const bindBack=()=>$('#home').onclick=e=>{if(leave())run(e.target,home)};
+
+function form(p){
+  const v=p||{stage:1,title:'',term:'',students:[],members:[]};
+  const st=[0,1,2,3].map(i=>`<div class="g2"><div><label for="sn${i}">اسم الطالب ${i+1}${i?' (اختياري)':''}</label><input id="sn${i}" value="${E(v.students[i]?.name)}"></div><div><label for="so${i}">الرقم الجامعي</label><input id="so${i}" class="num" value="${E(v.students[i]?.no)}"></div></div>`).join('');
+  const me=[0,1,2].map(i=>`<div class="g2"><div><label for="mn${i}">اسم العضو ${i+1}${i?' (اختياري)':''}</label><input id="mn${i}" value="${E(v.members[i]?.name)}"></div><div><label for="me${i}">بريد العضو</label><input id="me${i}" type="email" value="${E(v.members[i]?.email)}"></div></div>`).join('');
+  app.innerHTML=`${backBtn}<h1>${p?'تعديل المشروع':'إضافة مشروع'}</h1><form>
+   <div class="card"><label for="t">عنوان المشروع</label><input id="t" required value="${E(v.title)}"><div class="g2"><div><label for="g">المرحلة</label><select id="g">${[1,2].map(n=>`<option value="${n}" ${n==v.stage?'selected':''}>${STAGE[n]}</option>`).join('')}</select></div><div><label for="r">العام والفصل</label><input id="r" value="${E(v.term)}" placeholder="2026/2027 - الفصل الأول"></div></div></div>
+   <h2>الطلاب</h2><div class="card">${st}</div><h2>لجنة المناقشة</h2><div class="card"><p class="mut">يدخل كل عضو برمز يصل إلى بريده، فتأكد من صحة البريد. لا تستطيع تغييره بعد أن يبدأ أي عضو التقييم.</p>${me}</div>
+   <div class="act"><button class="p">حفظ المشروع</button></div></form>`;
+  bindBack();
+  $('form').onsubmit=e=>{e.preventDefault();run($('form .p'),async()=>{
+    const x=s=>$(s).value,r=await api('saveProject',{data:{id:p?.id,title:x('#t'),stage:+x('#g'),term:x('#r'),students:[0,1,2,3].map(i=>({name:x('#sn'+i),no:x('#so'+i)})),members:[0,1,2].map(i=>({name:x('#mn'+i),email:x('#me'+i)}))}});
+    await open(r.id);say('حُفظ المشروع.')})};
+}
+
+function sheet(rub,students,marks,lock){
+  const inp=(k,i,max,val,lab)=>`<div><label for="${k}_${i}">${E(lab)}</label><input class="num mk" id="${k}_${i}" data-k="${k}" data-i="${i}" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${val??''}" ${lock?'disabled':''}></div>`;
+  const card=(c,team)=>`<div class="card"><div class="top"><b>${E(c[1])}</b><span class="max">من ${c[3]}</span></div><p class="mut">${E(c[2])}</p><div class="marks">${team?inp(c[0],'t',c[3],marks?.[c[0]],'علامة الفريق'):students.map((s,i)=>inp(c[0],i,c[3],marks?.[c[0]]?.[i],s.name)).join('')}</div></div>`;
+  return (rub.team?'<h2>علامة المشروع (موحدة للفريق)</h2>'+rub.team.map(c=>card(c,1)).join('')+'<h2>العلامة الفردية (لكل طالب)</h2>'+rub.ind.map(c=>card(c)).join(''):rub.sup.map(c=>card(c)).join(''));
+}
+function readMarks(){const m={};$$('.mk').forEach(e=>{const v=e.value===''?(e.validity.badInput?NaN:null):Number(e.value),{k,i}=e.dataset;
+  if(v!==null&&!(Number.isInteger(v)&&v>=0&&v<=+e.max)){e.focus();throw Error('العلامة يجب أن تكون عددًا صحيحًا من 0 إلى '+e.max+'.')}
+  if(i==='t')m[k]=v;else(m[k]??=[])[+i]=v});return m}
+function memberTable(m,rub,students){
+  if(!m.marks)return'<p class="mut">لم يبدأ التقييم بعد.</p>';
+  const v=x=>x??'—';
+  return`<div class="scroll"><table><tr><th>المعيار</th><th>من</th>${students.map(s=>`<th>${E(s.name)}</th>`).join('')}</tr>${rub.team.map(c=>`<tr><td>${E(c[1])}</td><td class="n">${c[3]}</td><td class="n" colspan="${students.length}">${v(m.marks[c[0]])}</td></tr>`).join('')}${rub.ind.map(c=>`<tr><td>${E(c[1])}</td><td class="n">${c[3]}</td>${students.map((s,i)=>`<td class="n">${v(m.marks[c[0]][i])}</td>`).join('')}</tr>`).join('')}${m.totals?`<tr><th>المجموع</th><th>60</th>${m.totals.map(t=>`<th>${t}</th>`).join('')}</tr>`:''}</table></div>${m.notes?`<p><b>ملاحظات:</b> ${E(m.notes)}</p>`:''}`;
+}
+async function open(id){
+  const p=await api('project',{id}),lock=p.mine?.status==='نهائي',sup=p.role==='sup';dirty=false;
+  let h=`${backBtn}<h1>${E(p.title)}</h1><p class="mut">${STAGE[p.stage]} · ${E(p.term)} · المشرف: ${E(p.supName)}</p>`;
+  if(sup){
+    h+=`<h2>النتيجة</h2><div class="scroll"><table><tr><th>الطالب</th><th>الرقم</th><th>المشرف (40)</th><th>متوسط اللجنة (60)</th><th>النهائي (100)</th></tr>${p.students.map((s,i)=>{const r=p.result[i],f=x=>x??'—';return`<tr><td>${E(s.name)}</td><td class="n">${E(s.no)}</td><td class="n">${f(r.sup)}</td><td class="n">${f(r.avg)}</td><td class="n"><b>${f(r.final)}</b></td></tr>`}).join('')}</table></div><p class="mut">تظهر العلامة النهائية بعد اعتمادك واعتماد كل أعضاء اللجنة.</p>
+    <div class="act"><button id="pr">طباعة</button><button id="rf">تحديث</button>${p.canEdit?'<button id="ed">تعديل البيانات</button>':''}${p.canEdit&&!p.mine?'<button id="dl">حذف المشروع</button>':''}</div>`;
+  }
+  h+=`<h2>${sup?'ورقة المشرف (40)':'ورقتك كعضو لجنة (60)'} ${tag(p.mine?.status)}</h2>${sup?'':'<p class="mut">لا يرى بقية أعضاء اللجنة علاماتك، ويراها المشرف دون أن يستطيع تعديلها.</p>'}`+sheet(p.rubric,p.students,p.mine?.marks,lock)+
+   `<div class="card"><label for="nt">${sup?'ملاحظات المشرف':'التعديلات المطلوبة والملاحظات'}</label><textarea id="nt" rows="3" maxlength="2000" ${lock?'disabled':''}>${E(p.mine?.notes)}</textarea></div>`+
+   (lock?'':'<div class="act"><button id="sv">حفظ كمسودة</button><button class="p" id="fn">اعتماد نهائي</button></div>');
+  if(sup)h+='<h2>علامات اللجنة (للاطلاع فقط)</h2>'+p.members.map(m=>`<div class="card"><div class="top"><b>${E(m.name)}</b>${tag(m.status)}</div>${memberTable(m,p.memRubric,p.students)}</div>`).join('');
+  app.innerHTML=h;scrollTo(0,0);bindBack();
+  $$('.mk,#nt').forEach(e=>e.oninput=()=>dirty=true);
+  const save=final=>async()=>{await api('saveEval',{id,final,marks:readMarks(),notes:$('#nt').value});dirty=false;await open(id);say(final?'اعتُمد التقييم نهائيًا.':'حُفظت المسودة.')};
+  if(!lock){$('#sv').onclick=e=>run(e.target,save(false));$('#fn').onclick=e=>{if(confirm('بعد الاعتماد النهائي لا يمكنك تعديل العلامات. هل تريد المتابعة؟'))run(e.target,save(true))}}
+  if(sup){$('#pr').onclick=()=>print();$('#rf').onclick=e=>{if(leave())run(e.target,()=>open(id))};
+    if($('#ed'))$('#ed').onclick=()=>{if(leave()){dirty=false;form(p)}};
+    if($('#dl'))$('#dl').onclick=e=>{if(confirm('حذف المشروع نهائيًا؟'))run(e.target,async()=>{await api('deleteProject',{id});await home();say('حُذف المشروع.')})}}
+}
+if(!API_URL)app.innerHTML='<h1>بقيت خطوة واحدة</h1><p class="card">ألصق رابط تطبيق الويب من Google Apps Script في ملف config.js، ثم حدّث الصفحة.</p>';
+else if(store.get())run(null,home).then(()=>{if(!app.innerHTML)login()});else login();
+</script>
+</body>
+</html>
