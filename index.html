@@ -18,6 +18,7 @@ p{margin:6px 0}.mut{color:var(--mut);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
 button{font:inherit;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid var(--pri);background:#fff;color:var(--pri);cursor:pointer}
 button.p{background:var(--pri);color:#fff}button:disabled{opacity:.55;cursor:wait}button.link{border:0;background:none;padding:8px 0}
+[hidden]{display:none!important}
 button.item{display:block;width:100%;text-align:start;border-color:var(--line);color:var(--ink);background:var(--card);padding:14px;margin:10px 0;border-radius:10px}
 :focus-visible{outline:3px solid #e0a63a;outline-offset:2px}
 label{display:block;font-size:14px;margin:8px 0 2px}
@@ -76,25 +77,29 @@ $('#out').onclick=()=>{if(leave()){dirty=false;api('logout').catch(()=>{});store
 
 async function home(){
   const d=await api('list');$('#out').hidden=false;dirty=false;
-  app.innerHTML=`<p class="mut"><bdi>${E(d.email)}</bdi></p><h1>المشاريع</h1>${d.canCreate?'<div class="act"><button class="p" id="new">إضافة مشروع</button></div>':''}`+
-   (d.projects.map(p=>`<button class="item" data-id="${E(p.id)}"><b>${E(p.title)}</b><br><span class="mut">${STAGE[p.stage]} · ${E(p.term)} · ${p.role==='sup'?'أنت المشرف':'أنت عضو لجنة'}</span><br>تقييمك: ${tag(p.status)}${p.role==='sup'?` <span class="mut">اللجنة: اعتمد ${p.done} من ${p.members}</span>`:''}</button>`).join('')||'<p class="card">لا توجد مشاريع بعد.</p>');
-  if(d.canCreate)$('#new').onclick=()=>form();
+  app.innerHTML=`<p class="mut"><bdi>${E(d.email)}</bdi>${d.viewer?' · '+E(d.viewer)+' (مشاهدة فقط)':''}</p><h1>المشاريع</h1>${d.canCreate?'<div class="act"><button class="p" id="new">إضافة مشروع</button></div>':''}${d.projects.length>6?'<label for="q">بحث بالعنوان أو المشرف أو الفصل</label><input id="q" type="search">':''}`+
+   (d.projects.map(p=>`<button class="item" data-id="${E(p.id)}"><b>${E(p.title)}</b><br><span class="mut">${STAGE[p.stage]} · ${E(p.term)} · ${p.role==='sup'?'أنت المشرف':p.role==='mem'?'أنت عضو لجنة':'المشرف: '+E(p.supName)}</span><br>${p.role==='view'?'تقييم المشرف':'تقييمك'}: ${tag(p.status)}${p.role!=='mem'?` <span class="mut">اللجنة: اعتمد ${p.done} من ${p.members}</span>`:''}</button>`).join('')||'<p class="card">لا توجد مشاريع بعد.</p>');
+  if(d.canCreate)$('#new').onclick=()=>form(null,d.maxStudents);
+  if($('#q'))$('#q').oninput=e=>$$('.item').forEach(b=>b.hidden=!b.textContent.includes(e.target.value.trim()));
   $$('.item').forEach(b=>b.onclick=()=>run(b,()=>open(b.dataset.id)));
 }
 const backBtn='<button class="link noprint" id="home">→ كل المشاريع</button>';
 const bindBack=()=>$('#home').onclick=e=>{if(leave())run(e.target,home)};
 
-function form(p){
+function form(p,max){
   const v=p||{stage:1,title:'',term:'',students:[],members:[]};
-  const st=[0,1,2,3].map(i=>`<div class="g2"><div><label for="sn${i}">اسم الطالب ${i+1}${i?' (اختياري)':''}</label><input id="sn${i}" value="${E(v.students[i]?.name)}"></div><div><label for="so${i}">الرقم الجامعي</label><input id="so${i}" class="num" value="${E(v.students[i]?.no)}"></div></div>`).join('');
+  const row=i=>`<div class="st"><div class="g2"><div><label for="sn${i}">اسم الطالب ${i+1}${i?' (اختياري)':''}</label><input id="sn${i}" value="${E(v.students[i]?.name)}"></div><div><label for="so${i}">الرقم الجامعي</label><input id="so${i}" class="num" value="${E(v.students[i]?.no)}"></div></div></div>`;
+  const st=Array.from({length:Math.max(p?1:4,v.students.length)},(_,i)=>row(i)).join('');
   const me=[0,1,2].map(i=>`<div class="g2"><div><label for="mn${i}">اسم العضو ${i+1}${i?' (اختياري)':''}</label><input id="mn${i}" value="${E(v.members[i]?.name)}"></div><div><label for="me${i}">بريد العضو</label><input id="me${i}" type="email" value="${E(v.members[i]?.email)}"></div></div>`).join('');
   app.innerHTML=`${backBtn}<h1>${p?'تعديل المشروع':'إضافة مشروع'}</h1><form>
    <div class="card"><label for="t">عنوان المشروع</label><input id="t" required value="${E(v.title)}"><div class="g2"><div><label for="g">المرحلة</label><select id="g">${[1,2].map(n=>`<option value="${n}" ${n==v.stage?'selected':''}>${STAGE[n]}</option>`).join('')}</select></div><div><label for="r">العام والفصل</label><input id="r" value="${E(v.term)}" placeholder="2026/2027 - الفصل الأول"></div></div></div>
-   <h2>الطلاب</h2><div class="card">${st}</div><h2>لجنة المناقشة</h2><div class="card"><p class="mut">يدخل كل عضو برمز يصل إلى بريده، فتأكد من صحة البريد. لا تستطيع تغييره بعد أن يبدأ أي عضو التقييم.</p>${me}</div>
+   <h2>الطلاب</h2><div class="card"><div id="sts">${st}</div><div class="act"><button type="button" id="add">+ إضافة طالب</button></div></div><h2>لجنة المناقشة</h2><div class="card"><p class="mut">يدخل كل عضو برمز يصل إلى بريده، فتأكد من صحة البريد. لا تستطيع تغييره بعد أن يبدأ أي عضو التقييم.</p>${me}</div>
    <div class="act"><button class="p">حفظ المشروع</button></div></form>`;
   bindBack();
+  const count=()=>$$('.st').length,cap=()=>{$('#add').disabled=count()>=max;$('#add').textContent=count()>=max?`الحد الأقصى ${max} طلاب`:'+ إضافة طالب'};cap();
+  $('#add').onclick=()=>{const i=count();$('#sts').insertAdjacentHTML('beforeend',row(i));cap();$('#sn'+i).focus()};
   $('form').onsubmit=e=>{e.preventDefault();run($('form .p'),async()=>{
-    const x=s=>$(s).value,r=await api('saveProject',{data:{id:p?.id,title:x('#t'),stage:+x('#g'),term:x('#r'),students:[0,1,2,3].map(i=>({name:x('#sn'+i),no:x('#so'+i)})),members:[0,1,2].map(i=>({name:x('#mn'+i),email:x('#me'+i)}))}});
+    const x=s=>$(s).value,r=await api('saveProject',{data:{id:p?.id,title:x('#t'),stage:+x('#g'),term:x('#r'),students:$$('.st').map((_,i)=>({name:x('#sn'+i),no:x('#so'+i)})),members:[0,1,2].map(i=>({name:x('#mn'+i),email:x('#me'+i)}))}});
     await open(r.id);say('حُفظ المشروع.')})};
 }
 
@@ -112,13 +117,13 @@ function memberTable(m,rub,students){
   return`<div class="scroll"><table><tr><th>المعيار</th><th>من</th>${students.map(s=>`<th>${E(s.name)}</th>`).join('')}</tr>${rub.team.map(c=>`<tr><td>${E(c[1])}</td><td class="n">${c[3]}</td><td class="n" colspan="${students.length}">${v(m.marks[c[0]])}</td></tr>`).join('')}${rub.ind.map(c=>`<tr><td>${E(c[1])}</td><td class="n">${c[3]}</td>${students.map((s,i)=>`<td class="n">${v(m.marks[c[0]][i])}</td>`).join('')}</tr>`).join('')}${m.totals?`<tr><th>المجموع</th><th>60</th>${m.totals.map(t=>`<th>${t}</th>`).join('')}</tr>`:''}</table></div>${m.notes?`<p><b>ملاحظات:</b> ${E(m.notes)}</p>`:''}`;
 }
 async function open(id){
-  const p=await api('project',{id}),lock=p.mine?.status==='نهائي',sup=p.role==='sup';dirty=false;
+  const p=await api('project',{id}),view=p.role==='view',lock=view||p.mine?.status==='نهائي',sup=p.role!=='mem';dirty=false;
   let h=`${backBtn}<h1>${E(p.title)}</h1><p class="mut">${STAGE[p.stage]} · ${E(p.term)} · المشرف: ${E(p.supName)}</p>`;
   if(sup){
-    h+=`<h2>النتيجة</h2><div class="scroll"><table><tr><th>الطالب</th><th>الرقم</th><th>المشرف (40)</th><th>متوسط اللجنة (60)</th><th>النهائي (100)</th></tr>${p.students.map((s,i)=>{const r=p.result[i],f=x=>x??'—';return`<tr><td>${E(s.name)}</td><td class="n">${E(s.no)}</td><td class="n">${f(r.sup)}</td><td class="n">${f(r.avg)}</td><td class="n"><b>${f(r.final)}</b></td></tr>`}).join('')}</table></div><p class="mut">تظهر العلامة النهائية بعد اعتمادك واعتماد كل أعضاء اللجنة.</p>
+    h+=`<h2>النتيجة</h2><div class="scroll"><table><tr><th>الطالب</th><th>الرقم</th><th>المشرف (40)</th><th>متوسط اللجنة (60)</th><th>النهائي (100)</th></tr>${p.students.map((s,i)=>{const r=p.result[i],f=x=>x??'—';return`<tr><td>${E(s.name)}</td><td class="n">${E(s.no)}</td><td class="n">${f(r.sup)}</td><td class="n">${f(r.avg)}</td><td class="n"><b>${f(r.final)}</b></td></tr>`}).join('')}</table></div><p class="mut">تظهر العلامة النهائية بعد اعتماد المشرف وكل أعضاء اللجنة.</p>
     <div class="act"><button id="pr">طباعة</button><button id="rf">تحديث</button>${p.canEdit?'<button id="ed">تعديل البيانات</button>':''}${p.canEdit&&!p.mine?'<button id="dl">حذف المشروع</button>':''}</div>`;
   }
-  h+=`<h2>${sup?'ورقة المشرف (40)':'ورقتك كعضو لجنة (60)'} ${tag(p.mine?.status)}</h2>${sup?'':'<p class="mut">لا يرى بقية أعضاء اللجنة علاماتك، ويراها المشرف دون أن يستطيع تعديلها.</p>'}`+sheet(p.rubric,p.students,p.mine?.marks,lock)+
+  h+=`<h2>${sup?'ورقة المشرف (40)'+(view?' – للاطلاع فقط':''):'ورقتك كعضو لجنة (60)'} ${tag(p.mine?.status)}</h2>${sup?'':'<p class="mut">لا يرى بقية أعضاء اللجنة علاماتك، ويراها المشرف دون أن يستطيع تعديلها.</p>'}`+sheet(p.rubric,p.students,p.mine?.marks,lock)+
    `<div class="card"><label for="nt">${sup?'ملاحظات المشرف':'التعديلات المطلوبة والملاحظات'}</label><textarea id="nt" rows="3" maxlength="2000" ${lock?'disabled':''}>${E(p.mine?.notes)}</textarea></div>`+
    (lock?'':'<div class="act"><button id="sv">حفظ كمسودة</button><button class="p" id="fn">اعتماد نهائي</button></div>');
   if(sup)h+='<h2>علامات اللجنة (للاطلاع فقط)</h2>'+p.members.map(m=>`<div class="card"><div class="top"><b>${E(m.name)}</b>${tag(m.status)}</div>${memberTable(m,p.memRubric,p.students)}</div>`).join('');
@@ -127,7 +132,7 @@ async function open(id){
   const save=final=>async()=>{await api('saveEval',{id,final,marks:readMarks(),notes:$('#nt').value});dirty=false;await open(id);say(final?'اعتُمد التقييم نهائيًا.':'حُفظت المسودة.')};
   if(!lock){$('#sv').onclick=e=>run(e.target,save(false));$('#fn').onclick=e=>{if(confirm('بعد الاعتماد النهائي لا يمكنك تعديل العلامات. هل تريد المتابعة؟'))run(e.target,save(true))}}
   if(sup){$('#pr').onclick=()=>print();$('#rf').onclick=e=>{if(leave())run(e.target,()=>open(id))};
-    if($('#ed'))$('#ed').onclick=()=>{if(leave()){dirty=false;form(p)}};
+    if($('#ed'))$('#ed').onclick=()=>{if(leave()){dirty=false;form(p,p.maxStudents)}};
     if($('#dl'))$('#dl').onclick=e=>{if(confirm('حذف المشروع نهائيًا؟'))run(e.target,async()=>{await api('deleteProject',{id});await home();say('حُذف المشروع.')})}}
 }
 if(!API_URL)app.innerHTML='<h1>بقيت خطوة واحدة</h1><p class="card">ألصق رابط تطبيق الويب من Google Apps Script في ملف config.js، ثم حدّث الصفحة.</p>';
