@@ -25,6 +25,7 @@ label{display:block;font-size:14px;margin:8px 0 2px}
 input,select,textarea{font:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid #9fb0ad;border-radius:8px;background:#fff;color:inherit}
 input[type=email],.num{direction:ltr;text-align:right}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}
+.ck{display:flex;gap:8px;align-items:center;font-size:16px;min-height:44px}.ck input{width:20px;min-height:20px}
 .marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}
 .marks label{margin:0;overflow-wrap:anywhere}
 .top{display:flex;justify-content:space-between;gap:12px}.max{white-space:nowrap;color:var(--pri);font-weight:600}
@@ -65,12 +66,13 @@ function login(email){
   app.innerHTML=email?`<h1>أدخل الرمز</h1><form class="card"><p>إذا كان <bdi>${E(email)}</bdi> مسجلًا، فستصلك رسالة فيها رمز من 6 أرقام. افحص البريد غير المرغوب أيضًا.</p>
     <label for="c">رمز الدخول</label><input id="c" class="num" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
     <div class="act"><button class="p">دخول</button><button type="button" id="back">تغيير البريد أو طلب رمز جديد</button></div></form>`
-  :`<h1>تسجيل الدخول</h1><form class="card"><p>اكتب بريدك المسجل كمشرف أو عضو لجنة، وسنرسل إليك رمزًا.</p>
-    <label for="m">البريد الإلكتروني</label><input id="m" type="email" autocomplete="email" required>
-    <div class="act"><button class="p">أرسل الرمز</button></div></form>`;
+  :`<h1>تسجيل الدخول</h1><form class="card"><label for="m">البريد الرسمي</label><input id="m" type="email" autocomplete="username" required>
+    <label for="w">كلمة السر</label><input id="w" class="num" type="password" autocomplete="current-password" required>
+    <div class="act"><button class="p">دخول</button><button type="button" id="otp">الدخول برمز يصل إلى البريد</button></div><p class="mut">تستلم كلمة السر من مسؤول النظام. إن نسيتها أو لم تستلمها، فاكتب بريدك واطلب رمزًا.</p></form>`;
   if(email)$('#back').onclick=()=>{say('');login()};
+  if(!email)$('#otp').onclick=e=>{if($('#m').reportValidity())run(e.target,async()=>{const m=$('#m').value.trim();await api('requestCode',{email:m});login(m);$('#c').focus()})};
   $('form').onsubmit=e=>{e.preventDefault();run($('form .p'),async()=>{
-    if(!email){const m=$('#m').value.trim();await api('requestCode',{email:m});login(m);$('#c').focus()}
+    if(!email){store.set((await api('loginPw',{email:$('#m').value,password:$('#w').value})).token);await home()}
     else{store.set((await api('login',{email,code:$('#c').value})).token);await home()}})};
 }
 $('#out').onclick=()=>{if(leave()){dirty=false;api('logout').catch(()=>{});store.set('');say('');login()}};
@@ -84,11 +86,27 @@ function nextTerm(t){const y=yearOf(t),s=semOf(t);return y===NOYEAR||!s?nowTerm(
 async function home(){
   const d=await api('list');$('#out').hidden=false;dirty=false;
   const years=[...new Set(d.projects.map(p=>yearOf(p.term)))].sort().reverse();if(sel.y===null||sel.y&&!years.includes(sel.y))sel.y=years.find(y=>y!==NOYEAR)||'';
-  app.innerHTML=`<p class="mut"><bdi>${E(d.email)}</bdi>${d.viewer?' · '+E(d.viewer)+' (مشاهدة فقط)':''}</p><h1>المشاريع</h1>${d.canCreate?'<div class="act"><button class="p" id="new">إضافة مشروع</button></div>':''}${d.projects.length?`<div class="g2"><div><label for="fy">السنة الأكاديمية</label><select id="fy"><option value="">كل السنوات</option>${years.map(y=>`<option ${y===sel.y?'selected':''}>${E(y)}</option>`).join('')}</select></div><div><label for="fs">المرحلة</label><select id="fs"><option value="">المرحلتان</option>${[1,2].map(n=>`<option value="${n}" ${n==sel.s?'selected':''}>${STAGE[n]}</option>`).join('')}</select></div><div><label for="q">بحث</label><input id="q" type="search" placeholder="العنوان أو المشرف"></div></div>`:''}`+
+  app.innerHTML=`<p class="mut"><bdi>${E(d.email)}</bdi>${d.viewer?' · '+E(d.viewer)+' (مشاهدة التقييمات فقط)':''}${d.pwd?`<br>حدّد كلمة سرك <bdi>${E(d.pwd.by)}</bdi> بتاريخ ${day(d.pwd.updated)}`:''}</p>${d.admin?'<div class="act"><button id="us">المستخدمون وكلمات السر</button></div>':''}<h1>المشاريع</h1>${d.canCreate?'<div class="act"><button class="p" id="new">إضافة مشروع</button></div>':''}${d.projects.length?`<div class="g2"><div><label for="fy">السنة الأكاديمية</label><select id="fy"><option value="">كل السنوات</option>${years.map(y=>`<option ${y===sel.y?'selected':''}>${E(y)}</option>`).join('')}</select></div><div><label for="fs">المرحلة</label><select id="fs"><option value="">المرحلتان</option>${[1,2].map(n=>`<option value="${n}" ${n==sel.s?'selected':''}>${STAGE[n]}</option>`).join('')}</select></div><div><label for="q">بحث</label><input id="q" type="search" placeholder="العنوان أو المشرف"></div></div>`:''}`+
    (d.projects.map(p=>`<button class="item" data-id="${E(p.id)}" data-y="${E(yearOf(p.term))}" data-s="${p.stage}"><b>${E(p.title)}</b><br><span class="mut">${STAGE[p.stage]} · ${E(p.term)} · ${p.role==='sup'?'أنت المشرف':p.role==='mem'?'أنت عضو لجنة':'المشرف: '+E(p.supName)}</span><br>${p.role==='view'?'تقييم المشرف':'تقييمك'}: ${tag(p.status)}${p.role!=='mem'&&p.stage===2?` <span class="mut">اللجنة: اعتمد ${p.done} من ${p.members}</span>`:''}</button>`).join('')||'<p class="card">لا توجد مشاريع بعد.</p>');
+  if(d.admin)$('#us').onclick=e=>run(e.target,users);
   if(d.canCreate)$('#new').onclick=()=>form(null,d.maxStudents);
   if($('#q')){app.insertAdjacentHTML('beforeend','<p class="card" id="none">لا توجد مشاريع بهذه التصفية.</p>');const f=()=>{sel.y=$('#fy').value;sel.s=$('#fs').value;const t=$('#q').value.trim();$$('.item').forEach(b=>b.hidden=!!(sel.y&&b.dataset.y!==sel.y||sel.s&&b.dataset.s!==sel.s||!b.textContent.includes(t)));$('#none').hidden=$$('.item').some(b=>!b.hidden)};['#q','#fy','#fs'].forEach(s=>$(s).oninput=f);f()}
   $$('.item').forEach(b=>b.onclick=()=>run(b,()=>open(b.dataset.id)));
+}
+const day=t=>new Date(t).toLocaleDateString('en-GB');
+async function users(note){
+  const d=await api('users');
+  app.innerHTML=`${backBtn}<h1>المستخدمون وكلمات السر</h1><form class="card"><p><b>تحديد كلمة سر</b></p>
+   <div class="g2"><div><label for="ue">البريد الرسمي</label><input id="ue" type="email" required autocomplete="off"></div><div><label for="un">الاسم</label><input id="un" autocomplete="off"></div></div>
+   <label for="uw">كلمة السر (8 أحرف على الأقل)</label><input id="uw" class="num" required minlength="8" maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="none">
+   <label class="ck"><input type="checkbox" id="ur"> محاضر مشرف: يستطيع إضافة مشاريع</label>
+   <div class="act"><button class="p">حفظ</button><button type="button" id="gen">توليد كلمة سر</button></div>
+   <p class="mut">انسخ كلمة السر قبل الحفظ وسلّمها لصاحبها، فلا يمكن عرضها لاحقًا. تبقى ثابتة حتى يغيّرها مسؤول، ويُسجَّل كل تغيير.</p></form>
+   <h2>المسجلون (${d.users.length})</h2>${d.users.map((u,i)=>`<div class="card"><div class="top"><b>${E(u.name||u.email)}</b>${u.updated?'<span class="tag">لديه كلمة سر</span>':'<span class="tag w">بلا كلمة سر</span>'}</div><p class="mut"><bdi>${E(u.email)}</bdi> · ${E(u.roles.join('، '))}${u.updated?`<br>حدّدها <bdi>${E(u.by)}</bdi> بتاريخ ${day(u.updated)}`:''}</p>${u.canSet?`<button data-u="${i}">${u.updated?'تغيير كلمة السر':'تحديد كلمة سر'}</button>`:'<p class="mut">يغيّرها مشرف النظام فقط.</p>'}</div>`).join('')}`;
+  bindBack();
+  $('#gen').onclick=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';$('#uw').value=Array.from(crypto.getRandomValues(new Uint32Array(10)),n=>a[n%a.length]).join('')};
+  $$('[data-u]').forEach(b=>b.onclick=()=>{const u=d.users[b.dataset.u];$('#ue').value=u.email;$('#un').value=u.name;$('#ur').checked=u.roles.includes('مشرف');$('#uw').value='';scrollTo(0,0);$('#uw').focus()});
+  $('form').onsubmit=e=>{e.preventDefault();run($('form .p'),async()=>{const m=$('#ue').value.trim();await api('setUser',{email:m,name:$('#un').value,password:$('#uw').value,supervisor:$('#ur').checked});await users();scrollTo(0,0);say('حُفظت كلمة السر لـ '+m)})};
 }
 const backBtn='<button class="link noprint" id="home">→ كل المشاريع</button>';
 const bindBack=()=>$('#home').onclick=e=>{if(leave())run(e.target,home)};
