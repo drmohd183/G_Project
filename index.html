@@ -33,13 +33,17 @@ input[type=email],.num{direction:ltr;text-align:right}
 .act{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
 #msg{position:sticky;top:0;z-index:2;max-width:860px;margin:auto}#msg p{margin:0;padding:10px 16px;background:var(--soft)}#msg p.e{background:#fbe6e4;color:var(--err)}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid var(--line);padding:8px;text-align:start}th{background:var(--soft);font-size:14px}td.n{font-variant-numeric:tabular-nums}
-@media print{header,.act,.noprint,#msg{display:none!important}body{background:#fff;font-size:12pt}main{max-width:none;padding:0}.card{break-inside:avoid}}
+#rep{display:none}
+#rep section{font-size:10.5pt;line-height:1.45}#rep h1{font-size:16pt;text-align:center;margin:2pt 0 8pt}#rep h2{font-size:12pt;margin:10pt 0 4pt;break-after:avoid}#rep .un{text-align:center;font-weight:600}#rep th,#rep td{padding:3pt 5pt;border-color:#777}#rep th{font-size:9.5pt}#rep .c{text-align:center}#rep .sg{display:grid;grid-template-columns:1fr 1fr;gap:14pt 20pt;margin-top:16pt;break-inside:avoid}#rep tr,#rep .kp{break-inside:avoid}
+@page{size:A4;margin:13mm}
+@media print{body.rep #app{display:none}body.rep #rep{display:block}#rep section+section{break-before:page}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}header,.act,.noprint,#msg{display:none!important}body{background:#fff;font-size:12pt}main{max-width:none;padding:0}.card{break-inside:avoid}}
 </style>
 </head>
 <body>
 <header><div><b>تقييم مشاريع التخرج</b><button id="out" hidden>خروج</button></div></header>
 <div id="msg" role="status" aria-live="polite"></div>
 <main id="app"></main>
+<div id="rep"></div>
 <script src="config.js"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],app=$('#app');
@@ -83,14 +87,16 @@ const semOf=t=>SEM.find(s=>String(t).includes(s.slice(6)))||'';
 const yr=(y,n=0)=>`${+y+n}/${+y+n+1}`;
 function nowTerm(){const d=new Date,m=d.getMonth()+1,y=d.getFullYear();return`${yr(m>=8?y:y-1)} - ${m>=8||m===1?SEM[0]:m<7?SEM[1]:SEM[2]}`}
 function nextTerm(t){const y=yearOf(t),s=semOf(t);return y===NOYEAR||!s?nowTerm():s===SEM[0]?`${y} - ${SEM[1]}`:`${yr(y.slice(0,4),1)} - ${SEM[0]}`}
+const shown=()=>$$('.item').filter(b=>!b.hidden&&b.dataset.r!=='mem');
 async function home(){
   const d=await api('list');$('#out').hidden=false;dirty=false;
   const years=[...new Set(d.projects.map(p=>yearOf(p.term)))].sort().reverse();if(sel.y===null||sel.y&&!years.includes(sel.y))sel.y=years.find(y=>y!==NOYEAR)||'';
-  app.innerHTML=`<p class="mut"><bdi>${E(d.email)}</bdi>${d.viewer?' · '+E(d.viewer)+' (مشاهدة التقييمات فقط)':''}${d.pwd?`<br>حدّد كلمة سرك <bdi>${E(d.pwd.by)}</bdi> بتاريخ ${day(d.pwd.updated)}`:''}</p>${d.admin?'<div class="act"><button id="us">المستخدمون وكلمات السر</button></div>':''}<h1>المشاريع</h1>${d.canCreate?'<div class="act"><button class="p" id="new">إضافة مشروع</button></div>':''}${d.projects.length?`<div class="g2"><div><label for="fy">السنة الأكاديمية</label><select id="fy"><option value="">كل السنوات</option>${years.map(y=>`<option ${y===sel.y?'selected':''}>${E(y)}</option>`).join('')}</select></div><div><label for="fs">المرحلة</label><select id="fs"><option value="">المرحلتان</option>${[1,2].map(n=>`<option value="${n}" ${n==sel.s?'selected':''}>${STAGE[n]}</option>`).join('')}</select></div><div><label for="q">بحث</label><input id="q" type="search" placeholder="العنوان أو المشرف"></div></div>`:''}`+
-   (d.projects.map(p=>`<button class="item" data-id="${E(p.id)}" data-y="${E(yearOf(p.term))}" data-s="${p.stage}"><b>${E(p.title)}</b><br><span class="mut">${STAGE[p.stage]} · ${E(p.term)} · ${p.role==='sup'?'أنت المشرف':p.role==='mem'?'أنت عضو لجنة':'المشرف: '+E(p.supName)}</span><br>${p.role==='view'?'تقييم المشرف':'تقييمك'}: ${tag(p.status)}${p.role!=='mem'&&p.stage===2?` <span class="mut">اللجنة: اعتمد ${p.done} من ${p.members}</span>`:''}</button>`).join('')||'<p class="card">لا توجد مشاريع بعد.</p>');
+  app.innerHTML=`<p class="mut"><bdi>${E(d.email)}</bdi>${d.viewer?' · '+E(d.viewer)+' (مشاهدة التقييمات فقط)':''}${d.pwd?`<br>حدّد كلمة سرك <bdi>${E(d.pwd.by)}</bdi> بتاريخ ${day(d.pwd.updated)}`:''}</p>${d.admin?'<div class="act"><button id="us">المستخدمون وكلمات السر</button></div>':''}<h1>المشاريع</h1>${d.canCreate?'<div class="act"><button class="p" id="new">إضافة مشروع</button></div>':''}${d.projects.length?`<div class="g2"><div><label for="fy">السنة الأكاديمية</label><select id="fy"><option value="">كل السنوات</option>${years.map(y=>`<option ${y===sel.y?'selected':''}>${E(y)}</option>`).join('')}</select></div><div><label for="fs">المرحلة</label><select id="fs"><option value="">المرحلتان</option>${[1,2].map(n=>`<option value="${n}" ${n==sel.s?'selected':''}>${STAGE[n]}</option>`).join('')}</select></div><div><label for="q">بحث</label><input id="q" type="search" placeholder="العنوان أو المشرف"></div></div>${d.projects.some(p=>p.role!=='mem')?'<div class="act"><button id="pa"></button></div>':''}`:''}`+
+   (d.projects.map(p=>`<button class="item" data-id="${E(p.id)}" data-y="${E(yearOf(p.term))}" data-s="${p.stage}" data-r="${p.role}"><b>${E(p.title)}</b><br><span class="mut">${STAGE[p.stage]} · ${E(p.term)} · ${p.role==='sup'?'أنت المشرف':p.role==='mem'?'أنت عضو لجنة':'المشرف: '+E(p.supName)}</span><br>${p.role==='view'?'تقييم المشرف':'تقييمك'}: ${tag(p.status)}${p.role!=='mem'&&p.stage===2?` <span class="mut">اللجنة: اعتمد ${p.done} من ${p.members}</span>`:''}</button>`).join('')||'<p class="card">لا توجد مشاريع بعد.</p>');
   if(d.admin)$('#us').onclick=e=>run(e.target,users);
   if(d.canCreate)$('#new').onclick=()=>form(null,d.maxStudents);
-  if($('#q')){app.insertAdjacentHTML('beforeend','<p class="card" id="none">لا توجد مشاريع بهذه التصفية.</p>');const f=()=>{sel.y=$('#fy').value;sel.s=$('#fs').value;const t=$('#q').value.trim();$$('.item').forEach(b=>b.hidden=!!(sel.y&&b.dataset.y!==sel.y||sel.s&&b.dataset.s!==sel.s||!b.textContent.includes(t)));$('#none').hidden=$$('.item').some(b=>!b.hidden)};['#q','#fy','#fs'].forEach(s=>$(s).oninput=f);f()}
+  if($('#pa'))$('#pa').onclick=e=>run(e.target,async()=>{say('جارٍ تجهيز التقرير...');const r=await api('report',{ids:shown().map(b=>b.dataset.id)});say('');printRep(r.projects,'نتائج مشاريع التخرج '+(sel.y||''))});
+  if($('#q')){app.insertAdjacentHTML('beforeend','<p class="card" id="none">لا توجد مشاريع بهذه التصفية.</p>');const f=()=>{sel.y=$('#fy').value;sel.s=$('#fs').value;const t=$('#q').value.trim();$$('.item').forEach(b=>b.hidden=!!(sel.y&&b.dataset.y!==sel.y||sel.s&&b.dataset.s!==sel.s||!b.textContent.includes(t)));$('#none').hidden=$$('.item').some(b=>!b.hidden);if($('#pa')){const n=shown().length;$('#pa').hidden=!n;$('#pa').textContent=`طباعة نتائج المشاريع المعروضة (${n}) PDF`}};['#q','#fy','#fs'].forEach(s=>$(s).oninput=f);f()}
   $$('.item').forEach(b=>b.onclick=()=>run(b,()=>open(b.dataset.id)));
 }
 const day=t=>new Date(t).toLocaleDateString('en-GB');
@@ -130,6 +136,29 @@ function form(p,max,from){
     const x0=x('#ry');await open(r.id);sel.y=x0;say(from?'رُحّل المشروع إلى مشروع التخرج (2).':'حُفظ المشروع.')})};
 }
 
+/* ---------- تقرير الطباعة ---------- */
+function printRep(ps,name){
+  $('#rep').innerHTML=ps.map(repOne).join('');
+  const t=document.title;document.title=name.replace(/[\\/:*?"<>|]/g,' ').slice(0,100);document.body.classList.add('rep');
+  addEventListener('afterprint',()=>{document.body.classList.remove('rep');document.title=t},{once:true});
+  print();
+}
+function grid(per,team,ind,marks,st){
+  const v=x=>x??'—',n=st.length,one=c=>`<tr><td>${E(c[1])}</td><td class="c">${c[3]}</td>${st.map((s,i)=>`<td class="c">${v(marks[c[0]]?.[i])}</td>`).join('')}</tr>`;
+  const all=[...per,...team,...ind],tot=st.map((s,i)=>{const a=all.map(c=>team.includes(c)?marks[c[0]]:marks[c[0]]?.[i]);return a.some(x=>x==null)?'—':a.reduce((x,y)=>x+y,0)});
+  return`<table><tr><th>المعيار</th><th class="c">من</th>${st.map(s=>`<th class="c">${E(s.name)}</th>`).join('')}</tr>${per.map(one).join('')}${team.map(c=>`<tr><td>${E(c[1])} (للفريق)</td><td class="c">${c[3]}</td><td class="c" colspan="${n}">${v(marks[c[0]])}</td></tr>`).join('')}${ind.map(one).join('')}<tr><th>المجموع</th><th class="c">${all.reduce((a,c)=>a+c[3],0)}</th>${tot.map(x=>`<th class="c">${x}</th>`).join('')}</tr></table>`;
+}
+function repOne(p){
+  const one=p.stage===1,f=x=>x??'—',st=p.students,note=n=>n?`<p><b>ملاحظات:</b> ${E(n).replace(/\n/g,'<br>')}</p>`:'',state=s=>s==='نهائي'?'معتمد نهائيًا':s?'مسودة غير معتمدة':'لم يبدأ',sg=(r,n)=>`<div>${r}: ${E(n||'')}<br>التوقيع: ........................................</div>`;
+  const done=p.result.every(r=>r.final!==null);
+  return`<section><p class="un">جامعة فلسطين التقنية – خضوري</p><h1>تقرير نتائج مشروع التخرج (${p.stage})</h1>
+  <table><tr><th>عنوان المشروع</th><td colspan="3">${E(p.title)}</td></tr><tr><th>المشرف</th><td>${E(p.supName)}</td><th>السنة والفصل</th><td>${E(p.term||'—')}</td></tr><tr><th>حالة التقييم</th><td>${done?'مكتمل':'غير مكتمل'}</td><th>تاريخ الطباعة</th><td>${day(Date.now())}</td></tr></table>
+  <h2>النتيجة النهائية</h2><table><tr><th class="c">#</th><th>الطالب</th><th>الرقم الجامعي</th>${one?'':'<th class="c">المشرف (40)</th><th class="c">متوسط اللجنة (60)</th>'}<th class="c">النهائي (100)</th></tr>${st.map((s,i)=>{const r=p.result[i];return`<tr><td class="c">${i+1}</td><td>${E(s.name)}</td><td>${E(s.no||'—')}</td>${one?'':`<td class="c">${f(r.sup)}</td><td class="c">${f(r.avg)}</td>`}<td class="c"><b>${f(r.final)}</b></td></tr>`}).join('')}</table>
+  <div class="kp"><h2>تقييم المشرف (${one?100:40}) – ${state(p.mine?.status)}</h2>${p.mine?grid(p.rubric.sup,p.rubric.team||[],p.rubric.ind||[],p.mine.marks,st)+note(p.mine.notes):''}</div>
+  ${one?'':p.members.map((m,i)=>`<div class="kp"><h2>عضو اللجنة ${i+1}: ${E(m.name)} (60) – ${state(m.status)}</h2>${m.marks?grid([],p.memRubric.team,p.memRubric.ind,m.marks,st)+note(m.notes):''}</div>`).join('')}
+  <div class="sg">${sg('المشرف',p.supName)}${one?'':p.members.map((m,i)=>sg('عضو اللجنة '+(i+1),m.name)).join('')}${sg('رئيس القسم')}${sg('العميد')}</div></section>`;
+}
+
 function sheet(rub,students,marks,lock){
   const inp=(k,i,max,val,lab)=>`<div><label for="${k}_${i}">${E(lab)}</label><input class="num mk" id="${k}_${i}" data-k="${k}" data-i="${i}" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${val??''}" ${lock?'disabled':''}></div>`;
   const card=(c,team)=>`<div class="card"><div class="top"><b>${E(c[1])}</b><span class="max">من ${c[3]}</span></div><p class="mut">${E(c[2])}</p><div class="marks">${team?inp(c[0],'t',c[3],marks?.[c[0]],'علامة الفريق'):students.map((s,i)=>inp(c[0],i,c[3],marks?.[c[0]]?.[i],s.name)).join('')}</div></div>`;
@@ -149,7 +178,7 @@ async function open(id){
   let h=`${backBtn}<h1>${E(p.title)}</h1><p class="mut">${STAGE[p.stage]} · ${E(p.term)} · المشرف: ${E(p.supName)}</p>`;
   if(sup){
     h+=`<h2>النتيجة</h2><div class="scroll"><table><tr><th>الطالب</th><th>الرقم</th>${one?'':'<th>المشرف (40)</th><th>متوسط اللجنة (60)</th>'}<th>النهائي (100)</th></tr>${p.students.map((s,i)=>{const r=p.result[i],f=x=>x??'—';return`<tr><td>${E(s.name)}</td><td class="n">${E(s.no)}</td>${one?'':`<td class="n">${f(r.sup)}</td><td class="n">${f(r.avg)}</td>`}<td class="n"><b>${f(r.final)}</b></td></tr>`}).join('')}</table></div><p class="mut">تظهر العلامة النهائية بعد اعتماد المشرف${one?'':' وكل أعضاء اللجنة'}.</p>
-    ${p.canPromote?'<div class="card noprint"><p>اكتمل تقييم المشروع. يمكنك الآن فتح المرحلة الثانية للفريق نفسه.</p><button class="p" id="pm">ترحيل إلى مشروع التخرج (2)</button></div>':''}<div class="act">${p.prevId?'<button id="lk">عرض مشروع التخرج (1)</button>':p.nextId?'<button id="lk">عرض مشروع التخرج (2)</button>':''}<button id="pr">طباعة</button><button id="rf">تحديث</button>${p.canEdit?'<button id="ed">تعديل البيانات</button>':''}${p.canEdit&&!p.mine?'<button id="dl">حذف المشروع</button>':''}</div>`;
+    ${p.canPromote?'<div class="card noprint"><p>اكتمل تقييم المشروع. يمكنك الآن فتح المرحلة الثانية للفريق نفسه.</p><button class="p" id="pm">ترحيل إلى مشروع التخرج (2)</button></div>':''}<div class="act">${p.prevId?'<button id="lk">عرض مشروع التخرج (1)</button>':p.nextId?'<button id="lk">عرض مشروع التخرج (2)</button>':''}<button id="pr">طباعة النتائج بالتفصيل (PDF)</button><button id="rf">تحديث</button>${p.canEdit?'<button id="ed">تعديل البيانات</button>':''}${p.canEdit&&!p.mine?'<button id="dl">حذف المشروع</button>':''}</div>`;
   }
   h+=`<h2>${sup?`ورقة المشرف (${one?100:40})`+(view?' – للاطلاع فقط':''):'ورقتك كعضو لجنة (60)'} ${tag(p.mine?.status)}</h2>${sup?'':'<p class="mut">لا يرى بقية أعضاء اللجنة علاماتك، ويراها المشرف دون أن يستطيع تعديلها.</p>'}`+sheet(p.rubric,p.students,p.mine?.marks,lock)+
    `<div class="card"><label for="nt">${sup?'ملاحظات المشرف':'التعديلات المطلوبة والملاحظات'}</label><textarea id="nt" rows="3" maxlength="2000" ${lock?'disabled':''}>${E(p.mine?.notes)}</textarea></div>`+
@@ -159,7 +188,7 @@ async function open(id){
   $$('.mk,#nt').forEach(e=>e.oninput=()=>dirty=true);
   const save=final=>async()=>{await api('saveEval',{id,final,marks:readMarks(),notes:$('#nt').value});dirty=false;await open(id);say(final?'اعتُمد التقييم نهائيًا.':'حُفظت المسودة.')};
   if(!lock){$('#sv').onclick=e=>run(e.target,save(false));$('#fn').onclick=e=>{if(confirm('بعد الاعتماد النهائي لا يمكنك تعديل العلامات. هل تريد المتابعة؟'))run(e.target,save(true))}}
-  if(sup){$('#pr').onclick=()=>print();if($('#lk'))$('#lk').onclick=e=>{if(leave())run(e.target,()=>open(p.prevId||p.nextId))};if($('#pm'))$('#pm').onclick=()=>form(null,p.maxStudents,p);$('#rf').onclick=e=>{if(leave())run(e.target,()=>open(id))};
+  if(sup){$('#pr').onclick=()=>dirty?say('احفظ العلامات أولًا، ثم اطبع التقرير.',1):printRep([p],'نتائج '+p.title);if($('#lk'))$('#lk').onclick=e=>{if(leave())run(e.target,()=>open(p.prevId||p.nextId))};if($('#pm'))$('#pm').onclick=()=>form(null,p.maxStudents,p);$('#rf').onclick=e=>{if(leave())run(e.target,()=>open(id))};
     if($('#ed'))$('#ed').onclick=()=>{if(leave()){dirty=false;form(p,p.maxStudents)}};
     if($('#dl'))$('#dl').onclick=e=>{if(confirm('حذف المشروع نهائيًا؟'))run(e.target,async()=>{await api('deleteProject',{id});await home();say('حُذف المشروع.')})}}
 }
